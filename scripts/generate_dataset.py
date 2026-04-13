@@ -10,6 +10,21 @@ import os
 import sys
 
 
+SYSTEM_PROMPT = """You are a Python programming instructor. Generate a JSON array of
+instruction-response pairs about Python programming. Each pair must have:
+- "prompt": a question or instruction about Python (beginner to advanced)
+- "response": a clear, correct and educational answer
+
+Cover diverse topics: data types, control flow, functions, classes, decorators,
+generators, file I/O, error handling, list comprehensions, standard library, etc.
+
+Return ONLY a valid JSON array, no markdown, no extra text. Example format:
+[
+  {"prompt": "What is a list comprehension in Python?", "response": "A list comprehension is..."},
+  {"prompt": "How do you handle exceptions?", "response": "In Python, you use try/except blocks..."}
+]"""
+
+
 def parse_args():
     parser = argparse.ArgumentParser(
         description="Generate synthetic dataset for LLM fine-tuning"
@@ -41,10 +56,64 @@ def parse_args():
     return parser.parse_args()
 
 
-def generate_pairs(api_key, model, num_samples):
-    """Generate instruction-response pairs using OpenAI API."""
-    # TODO: implement API call logic
-    raise NotImplementedError("API integration not yet implemented")
+def generate_pairs(api_key: str, model: str, num_samples: int) -> list[dict]:
+    """Generate instruction-response pairs using OpenAI API.
+
+    Args:
+        api_key: OpenAI API key.
+        model: Model name to use for generation.
+        num_samples: Total number of pairs to generate.
+
+    Returns:
+        List of dicts with 'prompt' and 'response' keys.
+    """
+    client = OpenAI(api_key=api_key)
+    all_pairs: list[dict] = []
+    batch_size = 10
+
+    while len(all_pairs) < num_samples:
+        remaining = num_samples - len(all_pairs)
+        current_batch = min(batch_size, remaining)
+
+        print(
+            f"  Requesting batch of {current_batch} pairs ({len(all_pairs)}/{num_samples})..."
+        )
+
+        response = client.chat.completions.create(
+            model=model,
+            messages=[
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {
+                    "role": "user",
+                    "content": f"Generate exactly {current_batch} Python instruction-response pairs.",
+                },
+            ],
+            temperature=0.8,
+        )
+
+        raw_content = response.choices[0].message.content.strip()
+
+        try:
+            pairs = json.loads(raw_content)
+        except json.JSONDecodeError:
+            print("  Warning: failed to parse response, retrying...")
+            time.sleep(1)
+            continue
+
+        if not isinstance(pairs, list):
+            print("  Warning: response is not a list, retrying...")
+            time.sleep(1)
+            continue
+
+        for pair in pairs:
+            if "prompt" in pair and "response" in pair:
+                all_pairs.append(
+                    {"prompt": pair["prompt"], "response": pair["response"]}
+                )
+
+        time.sleep(0.5)
+
+    return all_pairs[:num_samples]
 
 
 def split_dataset(data, ratio):
