@@ -5,6 +5,8 @@ Fine-tuning script for Llama 2 7B using QLoRA (4-bit quantization + LoRA).
 import torch
 from transformers import BitsAndBytesConfig
 
+MODEL_NAME = "meta-llama/Llama-2-7b-hf"
+
 
 def get_quantization_config() -> BitsAndBytesConfig:
     """Create 4-bit quantization config for QLoRA.
@@ -41,3 +43,33 @@ def get_lora_config() -> "LoraConfig":
         bias="none",
         target_modules=["q_proj", "k_proj", "v_proj", "o_proj"],
     )
+
+
+def load_model_and_tokenizer(
+    model_name: str = MODEL_NAME,
+) -> tuple["AutoModelForCausalLM", "AutoTokenizer"]:
+    """Load the base model with 4-bit quantization and its tokenizer.
+
+    Args:
+        model_name: HuggingFace model identifier.
+
+    Returns:
+        Tuple of (model, tokenizer).
+    """
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+
+    quantization_config = get_quantization_config()
+
+    model = AutoModelForCausalLM.from_pretrained(
+        model_name,
+        quantization_config=quantization_config,
+        device_map="auto",
+    )
+    model.config.use_cache = False
+    model.config.pretraining_tp = 1
+
+    tokenizer = AutoTokenizer.from_pretrained(model_name, trust_remote_code=True)
+    tokenizer.pad_token = tokenizer.eos_token
+    tokenizer.padding_side = "right"
+
+    return model, tokenizer
