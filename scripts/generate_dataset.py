@@ -116,16 +116,34 @@ def generate_pairs(api_key: str, model: str, num_samples: int) -> list[dict]:
     return all_pairs[:num_samples]
 
 
-def split_dataset(data, ratio):
-    """Split dataset into train and test sets."""
-    # TODO: implement train/test split
-    raise NotImplementedError("Split logic not yet implemented")
+def split_dataset(data: list[dict], ratio: float) -> tuple[list[dict], list[dict]]:
+    """Split dataset into train and test sets with shuffling.
+
+    Args:
+        data: List of instruction-response pairs.
+        ratio: Proportion of data for the training set.
+
+    Returns:
+        Tuple of (train_data, test_data).
+    """
+    shuffled = data.copy()
+    random.shuffle(shuffled)
+
+    split_index = int(len(shuffled) * ratio)
+    return shuffled[:split_index], shuffled[split_index:]
 
 
-def save_jsonl(data, filepath):
-    """Save a list of dicts to a JSONL file."""
-    # TODO: implement JSONL saving
-    raise NotImplementedError("JSONL export not yet implemented")
+def save_jsonl(data: list[dict], filepath: str) -> None:
+    """Save a list of dicts to a JSONL file.
+
+    Args:
+        data: List of dicts to save.
+        filepath: Path to the output file.
+    """
+    with open(filepath, "w", encoding="utf-8") as f:
+        for item in data:
+            f.write(json.dumps(item, ensure_ascii=False) + "\n")
+    print(f"  Saved {len(data)} samples to {filepath}")
 
 
 def main():
