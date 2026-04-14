@@ -6,8 +6,13 @@ Domain: Python Programming
 """
 
 import argparse
+import json
 import os
+import random
 import sys
+import time
+
+from openai import OpenAI
 
 
 SYSTEM_PROMPT = """You are a Python programming instructor. Generate a JSON array of
